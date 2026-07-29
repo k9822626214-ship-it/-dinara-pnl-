@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>DINARAALGO PnL Message Generator</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    background: #0e1117;
+    color: #e6e6e6;
+    font-family: -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px;
+    margin: 0;
+  }
+  h2 { color: #4ade80; margin-bottom: 20px; }
+  .card {
+    background: #161b22;
+    border: 1px solid #2a2f3a;
+    border-radius: 12px;
+    padding: 20px;
+    width: 100%;
+    max-width: 380px;
+    margin-bottom: 20px;
+  }
+  label {
+    display: block;
+    font-size: 13px;
+    color: #9aa4b2;
+    margin-bottom: 4px;
+    margin-top: 12px;
+  }
+  input, select {
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 6px;
+    border: 1px solid #2a2f3a;
+    background: #0e1117;
+    color: #fff;
+    font-size: 14px;
+  }
+  button {
+    width: 100%;
+    margin-top: 18px;
+    padding: 10px;
+    border: none;
+    border-radius: 8px;
+    background: #4ade80;
+    color: #0e1117;
+    font-weight: bold;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  button:hover { background: #22c55e; }
+  .preview {
+    background: #0e1117;
+    border: 1px solid #2a2f3a;
+    border-radius: 12px;
+    padding: 16px;
+    width: 100%;
+    max-width: 380px;
+    font-size: 14px;
+    line-height: 1.6;
+    font-family: inherit;
+    color: #e6e6e6;
+    resize: vertical;
+    min-height: 160px;
+  }
+  .green { color: #4ade80; }
+  .red { color: #f87171; }
+  .copybtn {
+    background: #2a2f3a;
+    color: #e6e6e6;
+    margin-top: 10px;
+  }
+  .copybtn:hover { background: #3a4150; }
+  .field-block {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #0e1117;
+    border: 1px solid #2a2f3a;
+    border-radius: 8px;
+    padding: 8px 10px;
+    margin-top: 12px;
+    cursor: grab;
+  }
+  .field-block.dragging {
+    opacity: 0.4;
+    border: 1px dashed #4ade80;
+  }
+  .field-block.drag-over {
+    border: 1px solid #4ade80;
+  }
+  .drag-handle {
+    color: #565f6e;
+    font-size: 16px;
+    letter-spacing: -2px;
+    cursor: grab;
+    user-select: none;
+    padding-right: 2px;
+  }
+  .field-content { flex: 1; }
+  .field-content label {
+    margin-top: 0;
+    margin-bottom: 4px;
+  }
+  .field-content input {
+    margin: 0;
+  }
+  .auto-field {
+    margin-top: 12px;
+  }
+</style>
+</head>
+<body>
+
+<h2>DINARAALGO — PnL Message Generator</h2>
+<p style="font-size:12px; color:#9aa4b2; max-width:380px; text-align:center; margin-top:-12px;">
+  ⋮⋮ pakad kar bar ko upar/neeche drag karo — order wahi message me aayega
+</p>
+
+<div class="card" id="dragContainer">
+  <div class="field-block" draggable="true" data-field="pnl">
+    <span class="drag-handle">⋮⋮</span>
+    <div class="field-content">
+      <label>PnL (₹)</label>
+      <input type="number" id="pnl" step="0.01" placeholder="e.g. 999.35">
+    </div>
+  </div>
+
+  <div class="field-block" draggable="true" data-field="usedCapital">
+    <span class="drag-handle">⋮⋮</span>
+    <div class="field-content">
+      <label>Used Capital (₹) — fixed, badlo tabhi jab zarurat ho</label>
+      <input type="number" id="usedCapital" step="0.01" value="5400000" onchange="saveUsedCapital()">
+    </div>
+  </div>
+
+  <div class="field-block" draggable="true" data-field="openPos">
+    <span class="drag-handle">⋮⋮</span>
+    <div class="field-content">
+      <label>Open Positions</label>
+      <input type="number" id="openPos" placeholder="e.g. 35">
+    </div>
+  </div>
+
+  <div class="auto-field">
+    <label>PnL % (auto, capital se calculate)</label>
+    <input type="text" id="pnlPctDisplay" disabled>
+  </div>
+
+  <div class="auto-field">
+    <label>Current Time (auto)</label>
+    <input type="text" id="liveClock" disabled>
+  </div>
+
+  <button onclick="generateMessage()">Generate Message</button>
+</div>
+
+<div class="card" id="telegramSettings">
+  <label style="margin-top:0; font-weight:bold; color:#4ade80;">⚙️ Telegram Settings (ek baar bharo)</label>
+
+  <label>Bot Token</label>
+  <input type="text" id="botToken" placeholder="123456:AAExxxxxxxxxxxxxx" onchange="saveTelegramConfig()">
+
+  <label>Chat ID</label>
+  <input type="text" id="chatId" placeholder="-100xxxxxxxxxx" onchange="saveTelegramConfig()">
+
+  <label style="display:flex; align-items:center; gap:8px; margin-top:14px; cursor:pointer;">
+    <input type="checkbox" id="autoSend" style="width:auto;" onchange="saveTelegramConfig()">
+    Generate dabate hi Telegram pe auto-send karo
+  </label>
+
+  <button onclick="sendToTelegram()" style="background:#2a2f3a; color:#e6e6e6; margin-top:14px;">📤 Send to Telegram Now</button>
+  <p id="telegramStatus" style="font-size:12px; color:#9aa4b2; margin-top:8px; text-align:center;"></p>
+</div>
+
+<textarea class="preview" id="output" readonly onclick="this.select()">Fill values upar aur "Generate Message" dabao...</textarea>
+<button class="copybtn" onclick="copyMessage()">📋 Copy Message</button>
+<p id="copyStatus" style="font-size:12px; color:#9aa4b2; margin-top:6px; text-align:center;">Agar button kaam na kare: upar box pe click karke Ctrl+A phir Ctrl+C dabao</p>
+
+<script>
+let finalMessage = "";
+
+// ===== DRAG & DROP REORDERING =====
+let draggedEl = null;
+
+function initDragDrop() {
+  const blocks = document.querySelectorAll('.field-block');
+  blocks.forEach(block => {
+    block.addEventListener('dragstart', () => {
+      draggedEl = block;
+      setTimeout(() => block.classList.add('dragging'), 0);
+    });
+    block.addEventListener('dragend', () => {
+      block.classList.remove('dragging');
+      saveFieldOrder();
+    });
+    block.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      const container = document.getElementById('dragContainer');
+      const afterEl = getDragAfterElement(container, e.clientY);
+      if (draggedEl) {
+        if (afterEl == null) {
+          container.insertBefore(draggedEl, document.querySelector('.auto-field'));
+        } else {
+          container.insertBefore(draggedEl, afterEl);
+        }
+      }
+    });
+  });
+}
+
+function getDragAfterElement(container, y) {
+  const els = [...container.querySelectorAll('.field-block:not(.dragging)')];
+  return els.reduce((closest, child) => {
+    const box = child.getBoundingClientRect();
+    const offset = y - box.top - box.height / 2;
+    if (offset < 0 && offset > closest.offset) {
+      return { offset: offset, element: child };
+    } else {
+      return closest;
+    }
+  }, { offset: -Infinity }).element;
+}
+
+function saveFieldOrder() {
+  const order = [...document.querySelectorAll('.field-block')].map(b => b.dataset.field);
+  localStorage.setItem('dinara_field_order', JSON.stringify(order));
+}
+
+function loadFieldOrder() {
+  const saved = localStorage.getItem('dinara_field_order');
+  if (!saved) return;
+  const order = JSON.parse(saved);
+  const container = document.getElementById('dragContainer');
+  const autoField = document.querySelector('.auto-field');
+  order.forEach(key => {
+    const el = container.querySelector(`.field-block[data-field="${key}"]`);
+    if (el) container.insertBefore(el, autoField);
+  });
+}
+loadFieldOrder();
+initDragDrop();
+// ===================================
+
+// ===== TELEGRAM CONFIG =====
+function saveTelegramConfig() {
+  localStorage.setItem('dinara_bot_token', document.getElementById('botToken').value);
+  localStorage.setItem('dinara_chat_id', document.getElementById('chatId').value);
+  localStorage.setItem('dinara_auto_send', document.getElementById('autoSend').checked);
+}
+
+function loadTelegramConfig() {
+  const token = localStorage.getItem('dinara_bot_token');
+  const chatId = localStorage.getItem('dinara_chat_id');
+  const autoSend = localStorage.getItem('dinara_auto_send');
+  if (token) document.getElementById('botToken').value = token;
+  if (chatId) document.getElementById('chatId').value = chatId;
+  if (autoSend === 'true') document.getElementById('autoSend').checked = true;
+}
+loadTelegramConfig();
+
+function sendToTelegram() {
+  const status = document.getElementById('telegramStatus');
+  const token = document.getElementById('botToken').value.trim();
+  const chatId = document.getElementById('chatId').value.trim();
+
+  if (!token || !chatId) {
+    status.textContent = "Pehle Bot Token aur Chat ID daalo.";
+    status.style.color = "#f87171";
+    return;
+  }
+  if (!finalMessage) {
+    status.textContent = "Pehle Generate Message dabao.";
+    status.style.color = "#f87171";
+    return;
+  }
+
+  status.textContent = "Bhej raha hoon...";
+  status.style.color = "#9aa4b2";
+
+  fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ chat_id: chatId, text: finalMessage })
+  })
+  .then(res => res.json())
+  .then(data => {
+    if (data.ok) {
+      status.textContent = "✅ Telegram pe bhej diya!";
+      status.style.color = "#4ade80";
+    } else {
+      status.textContent = "❌ Fail: " + (data.description || "unknown error");
+      status.style.color = "#f87171";
+    }
+  })
+  .catch(err => {
+    status.textContent = "❌ Network error: " + err.message;
+    status.style.color = "#f87171";
+  });
+}
+// ============================
+
+function saveUsedCapital() {
+  const val = document.getElementById('usedCapital').value;
+  localStorage.setItem('dinara_used_capital', val);
+}
+
+function loadUsedCapital() {
+  const saved = localStorage.getItem('dinara_used_capital');
+  if (saved !== null) {
+    document.getElementById('usedCapital').value = saved;
+  } else {
+    document.getElementById('usedCapital').value = 5400000;
+    localStorage.setItem('dinara_used_capital', 5400000);
+  }
+}
+loadUsedCapital();
+
+function updateLiveClock() {
+  const now = new Date();
+  const dateStr = now.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  const timeStr = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true });
+  document.getElementById('liveClock').value = `${dateStr}, ${timeStr}`;
+}
+updateLiveClock();
+setInterval(updateLiveClock, 1000);
+
+function generateMessage() {
+  const pnl = parseFloat(document.getElementById('pnl').value) || 0;
+  const openPos = document.getElementById('openPos').value || "0";
+  const usedCapital = parseFloat(document.getElementById('usedCapital').value) || 0;
+
+  // PnL % auto-calculate: (PnL / Used Capital) * 100
+  const pnlPct = usedCapital > 0 ? (pnl / usedCapital) * 100 : 0;
+  const pnlPctRounded = pnlPct.toFixed(2);
+  document.getElementById('pnlPctDisplay').value = pnlPctRounded + "%";
+
+  const now = new Date();
+  const dateStr = now.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  const timeStr = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+
+  // 9:00 AM se 3:35 PM tak NSE/BSE, 3:45 PM ke baad MCX
+  const minutesNow = now.getHours() * 60 + now.getMinutes();
+  const marketLabel = minutesNow >= (15 * 60 + 45) ? "MCX" : "NSE/BSE";
+
+  const isProfit = pnl >= 0;
+  const circle = isProfit ? "🟢" : "🔴";
+  const sign = isProfit ? "+" : "";
+  const pnlFormatted = formatIndianCurrency(pnl);
+  const capitalFormatted = formatIndianCurrency(usedCapital);
+
+  // line for each field, built according to current drag order
+  const lineMap = {
+    pnl: `${circle} TODAY: ₹${pnlFormatted} (${sign}${pnlPctRounded}%)`,
+    usedCapital: `💰 USED CAPITAL: ₹${capitalFormatted}`,
+    openPos: `📌 OPEN POSITIONS: ${openPos}`
+  };
+
+  const order = [...document.querySelectorAll('.field-block')].map(b => b.dataset.field);
+  const orderedLines = order.map(key => lineMap[key]).join("\n");
+
+  finalMessage =
+`DINARAALGO
+PnL Update — ${marketLabel}
+——————————————
+${orderedLines}
+
+${dateStr}, ${timeStr} IST`;
+
+  document.getElementById('output').value = finalMessage;
+
+  const autoSendOn = document.getElementById('autoSend').checked;
+  if (autoSendOn) {
+    sendToTelegram();
+  }
+}
+
+function formatIndianCurrency(num) {
+  const isNegative = num < 0;
+  num = Math.abs(num);
+  let [intPart, decPart] = num.toFixed(2).split(".");
+  let lastThree = intPart.substring(intPart.length - 3);
+  let otherNumbers = intPart.substring(0, intPart.length - 3);
+  if (otherNumbers !== "") lastThree = "," + lastThree;
+  const formatted = otherNumbers.replace(/\B(?=(\d{2})+(?!\d))/g, ",") + lastThree + "." + decPart;
+  return (isNegative ? "-" : "") + formatted;
+}
+
+function copyMessage() {
+  const status = document.getElementById('copyStatus');
+  if (!finalMessage) {
+    status.textContent = "Pehle Generate Message dabao";
+    status.style.color = "#f87171";
+    return;
+  }
+
+  const output = document.getElementById('output');
+  output.focus();
+  output.select();
+  output.setSelectionRange(0, finalMessage.length);
+
+  let copied = false;
+  try {
+    copied = document.execCommand('copy');
+  } catch (err) {
+    copied = false;
+  }
+
+  if (copied) {
+    status.textContent = "✅ Copy ho gaya! Ab Telegram me paste kar do.";
+    status.style.color = "#4ade80";
+  } else if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(finalMessage).then(() => {
+      status.textContent = "✅ Copy ho gaya! Ab Telegram me paste kar do.";
+      status.style.color = "#4ade80";
+    }).catch(() => {
+      status.textContent = "Auto-copy nahi hua. Box pe click karke Ctrl+A phir Ctrl+C dabao.";
+      status.style.color = "#f87171";
+    });
+  } else {
+    status.textContent = "Auto-copy nahi hua. Box pe click karke Ctrl+A phir Ctrl+C dabao.";
+    status.style.color = "#f87171";
+  }
+}
+</script>
+
+</body>
+</html>
